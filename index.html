@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>文件转 Data URL</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            touch-action: manipulation;
+        }
+        .container {
+            max-width: 820px;
+            width: 100%;
+            background: #161b22;
+            border-radius: 16px;
+            padding: 32px 28px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+        }
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        h1 span {
+            background: #238636;
+            font-size: 14px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            color: #fff;
+            font-weight: 400;
+        }
+        .sub {
+            color: #8b949e;
+            font-size: 14px;
+            margin-bottom: 24px;
+            border-left: 3px solid #238636;
+            padding-left: 12px;
+        }
+        .drop-zone {
+            border: 2px dashed #30363d;
+            border-radius: 12px;
+            padding: 48px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: border 0.25s, background 0.2s, transform 0.15s;
+            background: #0d1117;
+            position: relative;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: #58a6ff;
+            background: #1c2333;
+        }
+        .drop-zone:active {
+            transform: scale(0.97);
+            background: #1c2333;
+            border-color: #58a6ff;
+        }
+        .drop-zone .icon {
+            font-size: 48px;
+            margin-bottom: 8px;
+            pointer-events: none;
+        }
+        .drop-zone p {
+            font-size: 16px;
+            color: #8b949e;
+            pointer-events: none;
+        }
+        .drop-zone .hint {
+            font-size: 13px;
+            color: #484f58;
+            margin-top: 6px;
+            pointer-events: none;
+        }
+        .drop-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-info {
+            display: none;
+            margin-top: 20px;
+            background: #0d1117;
+            border-radius: 10px;
+            padding: 16px 18px;
+            border: 1px solid #30363d;
+        }
+        .file-info.show {
+            display: block;
+        }
+        .file-info .row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            padding: 4px 0;
+            border-bottom: 1px solid #21262d;
+        }
+        .file-info .row:last-child {
+            border-bottom: none;
+        }
+        .file-info .label {
+            color: #8b949e;
+        }
+        .file-info .value {
+            color: #f0f6fc;
+            word-break: break-all;
+            max-width: 60%;
+            text-align: right;
+        }
+        .data-url-area {
+            display: none;
+            margin-top: 20px;
+        }
+        .data-url-area.show {
+            display: block;
+        }
+        .data-url-area label {
+            font-size: 14px;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 6px;
+        }
+        .data-url-area textarea {
+            width: 100%;
+            min-height: 100px;
+            max-height: 300px;
+            background: #0d1117;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-family: "JetBrains Mono", monospace;
+            resize: vertical;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .data-url-area textarea:focus {
+            border-color: #58a6ff;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s, border 0.2s, transform 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        .btn:hover {
+            background: #30363d;
+            border-color: #8b949e;
+        }
+        .btn:active {
+            transform: scale(0.95);
+            background: #3d444d;
+        }
+        .btn.primary {
+            background: #238636;
+            border-color: #238636;
+            color: #fff;
+        }
+        .btn.primary:hover {
+            background: #2ea043;
+            border-color: #2ea043;
+        }
+        .btn.primary:active {
+            background: #1f7a2f;
+            transform: scale(0.95);
+        }
+        .btn.danger {
+            background: #da3633;
+            border-color: #da3633;
+            color: #fff;
+        }
+        .btn.danger:hover {
+            background: #f85149;
+            border-color: #f85149;
+        }
+        .btn.danger:active {
+            background: #c52b28;
+            transform: scale(0.95);
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #238636;
+            color: #fff;
+            padding: 10px 24px;
+            border-radius: 30px;
+            font-size: 14px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 999;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+        .preview {
+            margin-top: 18px;
+            display: none;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px;
+            background: #0d1117;
+            overflow: auto;
+            max-height: 300px;
+        }
+        .preview.show {
+            display: block;
+        }
+        .preview img {
+            max-width: 100%;
+            border-radius: 4px;
+        }
+        .preview iframe {
+            width: 100%;
+            min-height: 200px;
+            border: none;
+            border-radius: 4px;
+            background: #fff;
+        }
+        .footer {
+            margin-top: 24px;
+            font-size: 12px;
+            color: #484f58;
+            text-align: center;
+            border-top: 1px solid #21262d;
+            padding-top: 16px;
+            line-height: 1.6;
+        }
+        .footer .copyright {
+            color: #484f58;
+            font-size: 12px;
+        }
+        .footer .bilibili {
+            color: #484f58;
+            font-size: 12px;
+        }
+        @media (max-width: 480px) {
+            .container { padding: 20px 16px; }
+            h1 { font-size: 20px; }
+            .drop-zone { padding: 32px 16px; }
+            .file-info .row { flex-direction: column; align-items: flex-start; gap: 2px; }
+            .file-info .value { max-width: 100%; text-align: left; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📎 文件转 Data URL <span>本地</span></h1>
+    <div class="sub">拖拽或选择文件 · 纯前端处理 · 数据不会上传</div>
+
+    <!-- 拖放区 -->
+    <div class="drop-zone" id="dropZone">
+        <div class="icon">📂</div>
+        <p>点击选择文件，或拖拽文件到此处</p>
+        <div class="hint">支持任意格式 · 最大 50MB</div>
+        <input type="file" id="fileInput" />
+    </div>
+
+    <!-- 文件信息 -->
+    <div class="file-info" id="fileInfo">
+        <div class="row"><span class="label">文件名</span><span class="value" id="fileName">—</span></div>
+        <div class="row"><span class="label">文件大小</span><span class="value" id="fileSize">—</span></div>
+        <div class="row"><span class="label">MIME 类型</span><span class="value" id="fileMime">—</span></div>
+    </div>
+
+    <!-- Data URL 输出 -->
+    <div class="data-url-area" id="dataUrlArea">
+        <label for="dataUrlText">Data URL</label>
+        <textarea id="dataUrlText" readonly></textarea>
+        <div class="actions">
+            <button class="btn primary" id="copyBtn">📋 复制</button>
+            <button class="btn" id="selectBtn">🔍 全选</button>
+            <button class="btn danger" id="clearBtn">🗑 清除</button>
+            <button class="btn" id="previewBtn">👁 预览</button>
+        </div>
+        <!-- 预览容器 -->
+        <div class="preview" id="previewContainer"></div>
+    </div>
+
+    <!-- 页脚 -->
+    <div class="footer">
+        <div class="copyright">©️ 2026 版权所有</div>
+        <div class="bilibili">Bilibili @蓝花檵木</div>
+    </div>
+</div>
+
+<!-- Toast 提示 -->
+<div class="toast" id="toast"></div>
+
+<script>
+    (function() {
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const fileMime = document.getElementById('fileMime');
+        const dataUrlArea = document.getElementById('dataUrlArea');
+        const dataUrlText = document.getElementById('dataUrlText');
+        const copyBtn = document.getElementById('copyBtn');
+        const selectBtn = document.getElementById('selectBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const previewBtn = document.getElementById('previewBtn');
+        const previewContainer = document.getElementById('previewContainer');
+        const toast = document.getElementById('toast');
+
+        let currentDataURL = '';
+
+        // ---- 显示提示 ----
+        function showToast(msg, color = '#238636') {
+            toast.textContent = msg;
+            toast.style.background = color;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+        }
+
+        // ---- 处理文件 ----
+        function handleFile(file) {
+            if (file.size > 50 * 1024 * 1024) {
+                showToast('文件过大（超过 50MB）', '#da3633');
+                return;
+            }
+            fileName.textContent = file.name;
+            fileSize.textContent = formatSize(file.size);
+            fileMime.textContent = file.type || '未知';
+            fileInfo.classList.add('show');
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentDataURL = e.target.result;
+                dataUrlText.value = currentDataURL;
+                dataUrlArea.classList.add('show');
+                previewContainer.classList.remove('show');
+                previewContainer.innerHTML = '';
+                showToast('✅ 转换成功');
+            };
+            reader.onerror = function() {
+                showToast('❌ 读取文件失败', '#da3633');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            const val = (bytes / Math.pow(1024, i)).toFixed(1);
+            return val + ' ' + units[i];
+        }
+
+        // ---- 文件选择 ----
+        fileInput.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                handleFile(this.files[0]);
+            }
+            this.value = '';
+        });
+
+        // ---- 拖拽 ----
+        dropZone.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            this.classList.remove('dragover');
+        });
+        dropZone.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files && files[0]) {
+                handleFile(files[0]);
+            }
+        });
+
+        // ---- 复制 ----
+        copyBtn.addEventListener('click', function() {
+            if (!currentDataURL) {
+                showToast('没有可复制的内容', '#da3633');
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(currentDataURL).then(() => {
+                    showToast('✅ 已复制');
+                }).catch(() => fallbackCopy());
+            } else {
+                fallbackCopy();
+            }
+        });
+        function fallbackCopy() {
+            dataUrlText.select();
+            document.execCommand('copy');
+            showToast('✅ 已复制');
+        }
+
+        // ---- 全选 ----
+        selectBtn.addEventListener('click', function() {
+            dataUrlText.select();
+        });
+
+        // ---- 清除 ----
+        clearBtn.addEventListener('click', function() {
+            currentDataURL = '';
+            dataUrlText.value = '';
+            dataUrlArea.classList.remove('show');
+            fileInfo.classList.remove('show');
+            previewContainer.classList.remove('show');
+            previewContainer.innerHTML = '';
+            fileInput.value = '';
+            showToast('已清除', '#484f58');
+        });
+
+        // ---- 预览 ----
+        previewBtn.addEventListener('click', function() {
+            if (!currentDataURL) {
+                showToast('没有可预览的内容', '#da3633');
+                return;
+            }
+            const mime = currentDataURL.match(/^data:([^;]+);/);
+            if (!mime) {
+                showToast('无法识别数据类型', '#da3633');
+                return;
+            }
+            const type = mime[1];
+            previewContainer.innerHTML = '';
+            previewContainer.classList.add('show');
+
+            if (type.startsWith('image/')) {
+                const img = document.createElement('img');
+                img.src = currentDataURL;
+                img.alt = '预览图片';
+                previewContainer.appendChild(img);
+            } else if (type === 'text/html' || type === 'text/plain' || type === 'application/xml' || type === 'text/css') {
+                const iframe = document.createElement('iframe');
+                iframe.srcdoc = currentDataURL;
+                previewContainer.appendChild(iframe);
+            } else if (type === 'application/pdf') {
+                const embed = document.createElement('embed');
+                embed.src = currentDataURL;
+                embed.type = 'application/pdf';
+                embed.style.width = '100%';
+                embed.style.height = '400px';
+                previewContainer.appendChild(embed);
+            } else if (type.startsWith('video/')) {
+                const video = document.createElement('video');
+                video.src = currentDataURL;
+                video.controls = true;
+                video.style.maxWidth = '100%';
+                previewContainer.appendChild(video);
+            } else if (type.startsWith('audio/')) {
+                const audio = document.createElement('audio');
+                audio.src = currentDataURL;
+                audio.controls = true;
+                previewContainer.appendChild(audio);
+            } else {
+                const p = document.createElement('p');
+                p.textContent = '此类型无法直接预览，请复制 Data URL 使用。';
+                p.style.color = '#8b949e';
+                previewContainer.appendChild(p);
+            }
+        });
+    })();
+</script>
+</body>
+</html>
